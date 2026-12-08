@@ -123,8 +123,10 @@ private:
 
     glm::uvec2 mCursorPosition = glm::uvec2(0);
 
-    Renderer mRenderer;
+    GraphicsContext mGraphicsContext;
+
     DebugRenderer mDebugRenderer;
+    Renderer mRenderer;
 
     uint32_t mFps = 0;
 
@@ -141,8 +143,6 @@ private:
     bool mDisableCursor = false;
 
     RendererSpecification mRendererSpecification;
-
-    GraphicsContext mGraphicsContext;
 
     Mouse mMouse;
     Keyboard mKeyboard;

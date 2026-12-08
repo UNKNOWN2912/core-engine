@@ -16,7 +16,7 @@ void Descriptor::AddDescriptor(DescriptorType type, ShaderStage shaderStage)
             .descriptorType = GetVulkanDescriptorType(type),
             .descriptorCount = 1,
             .stageFlags = GetVulkanShaderStage(shaderStage),
-        };
+    };
 
     mDescriptorBinding.push_back(binding);
     mBindingFlags.push_back(0);
@@ -33,7 +33,7 @@ void Descriptor::AddBindlessDescriptor(DescriptorType type, ShaderStage shaderSt
             .descriptorType = GetVulkanDescriptorType(type),
             .descriptorCount = count,
             .stageFlags = GetVulkanShaderStage(shaderStage),
-        };
+    };
 
     mDescriptorBinding.push_back(binding);
 
@@ -70,7 +70,7 @@ void Descriptor::CreateDescriptorSetLayout()
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
             .bindingCount = (uint32_t)mBindingFlags.size(),
             .pBindingFlags = mBindingFlags.data(),
-        };
+    };
 
     VkDescriptorSetLayoutCreateInfo createInfo =
         {
@@ -78,7 +78,7 @@ void Descriptor::CreateDescriptorSetLayout()
             .flags = mSetLayoutFlag,
             .bindingCount = (uint32_t)mDescriptorBinding.size(),
             .pBindings = mDescriptorBinding.data(),
-        };
+    };
 
     if (mExtentedInfoRequired)
     {
@@ -97,7 +97,7 @@ void Descriptor::CreateDescriptorPool()
             {
                 .type = type,
                 .descriptorCount = count,
-            };
+        };
 
         maxSets += count;
         poolSizes.push_back(poolSize);
@@ -109,7 +109,7 @@ void Descriptor::CreateDescriptorPool()
             .maxSets = maxSets,
             .poolSizeCount = (uint32_t)poolSizes.size(),
             .pPoolSizes = poolSizes.data(),
-        };
+    };
 
     if (mExtentedInfoRequired)
     {
@@ -125,7 +125,7 @@ void Descriptor::AllocateDescriptorSet()
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO,
             .descriptorSetCount = (uint32_t)mBindingDescriptorCount.size(),
             .pDescriptorCounts = mBindingDescriptorCount.data(),
-        };
+    };
 
     VkDescriptorSetAllocateInfo allocateInfo =
         {
@@ -133,7 +133,7 @@ void Descriptor::AllocateDescriptorSet()
             .descriptorPool = mDescriptorPool,
             .descriptorSetCount = 1,
             .pSetLayouts = &mSetLayout,
-        };
+    };
 
     if (mExtentedInfoRequired)
     {
@@ -174,10 +174,10 @@ void Descriptor::UpdateBuffer(const Buffer &buffer, uint32_t binding) const
 {
     VkDescriptorBufferInfo bufferInfo =
         {
-            .buffer = buffer.handle,
+            .buffer = buffer.GetHandle(),
             .offset = 0,
-            .range = buffer.capacity,
-        };
+            .range = buffer.GetCapacity(),
+    };
 
     VkWriteDescriptorSet writeDescriptorSet =
         {
@@ -188,7 +188,7 @@ void Descriptor::UpdateBuffer(const Buffer &buffer, uint32_t binding) const
             .descriptorCount = 1,
             .descriptorType = mDescriptorBinding[binding].descriptorType,
             .pBufferInfo = &bufferInfo,
-        };
+    };
 
     vkUpdateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), 1, &writeDescriptorSet, 0, nullptr);
 }
@@ -200,7 +200,7 @@ void Descriptor::UpdateImage(const ImageDeprecated &image, ImageLayout layout, c
             .sampler = sampler.GetHandle(),
             .imageView = image.view,
             .imageLayout = GetVulkanImageLayout(layout),
-        };
+    };
 
     VkWriteDescriptorSet writeDescriptorSet =
         {
@@ -211,7 +211,7 @@ void Descriptor::UpdateImage(const ImageDeprecated &image, ImageLayout layout, c
             .descriptorCount = 1,
             .descriptorType = mDescriptorBinding[binding].descriptorType,
             .pImageInfo = &imageInfo,
-        };
+    };
 
     vkUpdateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), 1, &writeDescriptorSet, 0, nullptr);
 }
@@ -222,7 +222,7 @@ void Descriptor::UpdateImage(const Image &image, const Sampler &sampler, uint32_
             .sampler = sampler.GetHandle(),
             .imageView = image.GetImageView().GetHandle(),
             .imageLayout = GetVulkanImageLayout(image.GetLayout()),
-        };
+    };
 
     VkWriteDescriptorSet writeDescriptorSet =
         {
@@ -233,7 +233,7 @@ void Descriptor::UpdateImage(const Image &image, const Sampler &sampler, uint32_
             .descriptorCount = 1,
             .descriptorType = mDescriptorBinding[binding].descriptorType,
             .pImageInfo = &imageInfo,
-        };
+    };
 
     vkUpdateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), 1, &writeDescriptorSet, 0, nullptr);
 }
@@ -244,7 +244,7 @@ void Descriptor::UpdateImage(const ImageView &view, ImageLayout layout, const Sa
             .sampler = sampler.GetHandle(),
             .imageView = view.GetHandle(),
             .imageLayout = GetVulkanImageLayout(layout),
-        };
+    };
 
     VkWriteDescriptorSet writeDescriptorSet =
         {
@@ -255,7 +255,7 @@ void Descriptor::UpdateImage(const ImageView &view, ImageLayout layout, const Sa
             .descriptorCount = 1,
             .descriptorType = mDescriptorBinding[binding].descriptorType,
             .pImageInfo = &imageInfo,
-        };
+    };
 
     vkUpdateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), 1, &writeDescriptorSet, 0, nullptr);
 }
@@ -267,7 +267,7 @@ void Descriptor::UpdateImageIndex(const ImageDeprecated &image, ImageLayout layo
             .sampler = sampler.GetHandle(),
             .imageView = image.view,
             .imageLayout = GetVulkanImageLayout(layout),
-        };
+    };
 
     VkWriteDescriptorSet writeDescriptorSet =
         {
@@ -278,7 +278,7 @@ void Descriptor::UpdateImageIndex(const ImageDeprecated &image, ImageLayout layo
             .descriptorCount = 1,
             .descriptorType = mDescriptorBinding[binding].descriptorType,
             .pImageInfo = &imageInfo,
-        };
+    };
 
     vkUpdateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), 1, &writeDescriptorSet, 0, nullptr);
 }
@@ -290,7 +290,7 @@ void Descriptor::UpdateImageIndex(const Image &image, ImageLayout layout, const 
             .sampler = sampler.GetHandle(),
             .imageView = image.GetImageView().GetHandle(),
             .imageLayout = GetVulkanImageLayout(layout),
-        };
+    };
 
     VkWriteDescriptorSet writeDescriptorSet =
         {
@@ -301,7 +301,7 @@ void Descriptor::UpdateImageIndex(const Image &image, ImageLayout layout, const 
             .descriptorCount = 1,
             .descriptorType = mDescriptorBinding[binding].descriptorType,
             .pImageInfo = &imageInfo,
-        };
+    };
 
     vkUpdateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), 1, &writeDescriptorSet, 0, nullptr);
 }

@@ -32,7 +32,7 @@ void ImageView::CreateImageView(VkImage image, ImageFormat format, ViewType type
                     .baseArrayLayer = baseLayer,
                     .layerCount = layerCount,
                 },
-        };
+    };
 
     vkCreateImageView(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
 
@@ -89,11 +89,6 @@ ImageView::ImageView(const Image &image, ViewType type, ImageAspect aspect, uint
 ImageView::~ImageView()
 {
     DestroyImageView();
-}
-
-void ImageView::Copy(const ImageView &imageView, const Image &image)
-{
-    CreateImageView(image, imageView.GetViewType(), imageView.GetAspect(), imageView.GetBaseLayer(), imageView.GetLayerCount(), imageView.GetBaseMipmapLevel(), imageView.GetMipmapLevelCount());
 }
 
 VkImageView ImageView::GetHandle() const

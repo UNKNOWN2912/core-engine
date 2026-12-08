@@ -1,4 +1,5 @@
 #pragma once
+#include "Renderer/GraphicsContext.hpp"
 #include "Renderer/Synchronization.hpp"
 #include "Renderer/Utility.hpp"
 #include <vector>
@@ -7,8 +8,43 @@
 class Swapchain
 {
 public:
-    void CreateSwapchain(VkSurfaceKHR surface, ImageFormat format, ColorSpace colorSpace, PresentMode presentMode, ImageUsage usage = ImageUsage::ColorAttachment);
-    void DestroySwapchain();
+    Swapchain() = default;
+    Swapchain(const Swapchain &) = delete;
+    Swapchain(Swapchain &&swapchain) noexcept
+    {
+        mImages = std::move(swapchain.mImages);
+        mHandle = swapchain.mHandle;
+        mSize = swapchain.mSize;
+        mFormat = swapchain.mFormat;
+
+        swapchain.mHandle = VK_NULL_HANDLE;
+        swapchain.mSize = {};
+        swapchain.mFormat = {};
+    }
+    Swapchain &operator=(const Swapchain &) = delete;
+    Swapchain &operator=(Swapchain &&swapchain) noexcept
+    {
+        Destroy();
+
+        mImages = std::move(swapchain.mImages);
+        mHandle = swapchain.mHandle;
+        mSize = swapchain.mSize;
+        mFormat = swapchain.mFormat;
+
+        swapchain.mHandle = VK_NULL_HANDLE;
+        swapchain.mSize = {};
+        swapchain.mFormat = {};
+
+        return *this;
+    }
+    Swapchain(VkSurfaceKHR surface, ImageFormat format, ColorSpace colorSpace, PresentMode presentMode, ImageUsage usage = ImageUsage::ColorAttachment)
+    {
+        Create(surface, format, colorSpace, presentMode, usage);
+    }
+    ~Swapchain()
+    {
+        Destroy();
+    }
 
     uint32_t GetNextImageIndex(const Semaphore &semaphore, const Fence &fence) const;
     ImageFormat GetFormat() const;
@@ -25,4 +61,6 @@ private:
 
 private:
     bool SurfaceFormatSupported(VkSurfaceKHR surface, ImageFormat format, ColorSpace colorSpace);
+    void Create(VkSurfaceKHR surface, ImageFormat format, ColorSpace colorSpace, PresentMode presentMode, ImageUsage usage = ImageUsage::ColorAttachment);
+    void Destroy();
 };

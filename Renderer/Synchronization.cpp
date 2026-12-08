@@ -1,17 +1,22 @@
 #include "Synchronization.hpp"
 #include "Renderer/GraphicsContext.hpp"
 
-void Semaphore::CreateSemaphore()
+void Semaphore::Create(bool create)
 {
+    if (!GraphicsContext::HasBindedContext() || create == false)
+        return;
+
     VkSemaphoreCreateInfo createInfo =
         {
             .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
-        };
+    };
 
-    vkCreateSemaphore(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
+    VkDevice device = GraphicsContext::GetCurrentContext().GetDevice();
+
+    vkCreateSemaphore(device, &createInfo, nullptr, &mHandle);
 }
 
-void Semaphore::DestorySemaphore()
+void Semaphore::Destroy()
 {
     vkDestroySemaphore(GraphicsContext::GetCurrentContext().GetDevice(), mHandle, nullptr);
 }
@@ -20,8 +25,11 @@ VkSemaphore Semaphore::GetHandle() const
     return mHandle;
 }
 
-void Fence::CreateFence(bool signaled)
+void Fence::Create(bool signaled)
 {
+    if (!GraphicsContext::HasBindedContext())
+        return;
+
     VkFenceCreateFlags flag = 0;
     if (signaled)
     {
@@ -36,7 +44,7 @@ void Fence::CreateFence(bool signaled)
     vkCreateFence(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
 }
 
-void Fence::DestroyFence()
+void Fence::Destroy()
 {
     vkDestroyFence(GraphicsContext::GetCurrentContext().GetDevice(), mHandle, nullptr);
 }

@@ -12,10 +12,11 @@ void Application::InitializeApplication()
     mWindow = Window({800, 600}, "Untitled");
     mWindow.AddListener(BindMember(Application::WindowEventCallback));
 
-    mGraphicsContext.Create(DeviceType::Dedicated);
+    mGraphicsContext = GraphicsContext(DeviceType::Dedicated);
     mGraphicsContext.SetAsCurrentContext();
 
     mRenderer = Renderer(mRendererSpecification);
+    mDebugRenderer = DebugRenderer(true);
 }
 
 void Application::TerminateApplication()

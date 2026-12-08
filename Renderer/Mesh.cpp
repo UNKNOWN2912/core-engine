@@ -31,24 +31,20 @@ void Mesh::SetData(const void *vertices, size_t vertexSize, const uint32_t *indi
     CHROME_TRACE_FUNCTION();
     if (vertexSize != mVertexSize)
     {
-        DestroyBuffer(mStagingVertexBuffer);
-        DestroyBuffer(mVertexBuffer);
-        mStagingVertexBuffer = CreateBuffer(vertexSize, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
-        mVertexBuffer = CreateBuffer(vertexSize, BufferUsage::VertexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
+        mStagingVertexBuffer = Buffer(vertexSize, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
+        mVertexBuffer = Buffer(vertexSize, BufferUsage::VertexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
         mVertexSize = vertexSize;
     }
 
     if (indexSize != mIndexSize)
     {
-        DestroyBuffer(mStagingIndexBuffer);
-        DestroyBuffer(mIndexBuffer);
-        mStagingIndexBuffer = CreateBuffer(indexSize, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
-        mIndexBuffer = CreateBuffer(indexSize, BufferUsage::IndexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
+        mStagingIndexBuffer = Buffer(indexSize, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
+        mIndexBuffer = Buffer(indexSize, BufferUsage::IndexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
         mIndexSize = indexSize;
     }
 
-    memcpy(mStagingVertexBuffer.map, vertices, mVertexSize);
-    memcpy(mStagingIndexBuffer.map, indices, mIndexSize);
+    memcpy(mStagingVertexBuffer.GetMap(), vertices, mVertexSize);
+    memcpy(mStagingIndexBuffer.GetMap(), indices, mIndexSize);
 
     TransferBufferData(mStagingVertexBuffer, mVertexBuffer);
     TransferBufferData(mStagingIndexBuffer, mIndexBuffer);
@@ -70,10 +66,6 @@ bool Mesh::IsValid() const
 void Mesh::Destroy()
 {
     CHROME_TRACE_FUNCTION();
-    DestroyBuffer(mStagingVertexBuffer);
-    DestroyBuffer(mVertexBuffer);
-    DestroyBuffer(mStagingIndexBuffer);
-    DestroyBuffer(mIndexBuffer);
 }
 const Buffer &Mesh::GetVertexBuffer() const
 {

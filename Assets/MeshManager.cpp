@@ -3,12 +3,12 @@
 std::string MeshManager::CreateMesh(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices, std::string_view identifier)
 {
     Mesh mesh(vertices, indices);
-    return AddMesh(mesh, identifier);
+    return MoveMesh(mesh, identifier);
 }
 
-std::string MeshManager::AddMesh(const Mesh &mesh, std::string_view identifier)
+std::string MeshManager::MoveMesh(Mesh &mesh, std::string_view identifier)
 {
-    mMeshMap[identifier.data()] = mesh;
+    mMeshMap[identifier.data()] = std::move(mesh);
     mMeshMap[identifier.data()].SetName(identifier.data());
     return identifier.data();
 }
@@ -23,7 +23,6 @@ const std::unordered_map<std::string, Mesh> &MeshManager::GetMap() const
 
 void MeshManager::DestroyMesh(std::string_view identifier)
 {
-    mMeshMap[identifier.data()].Destroy();
 }
 
 const Mesh &MeshManager::GetMesh(std::string_view identifier) const

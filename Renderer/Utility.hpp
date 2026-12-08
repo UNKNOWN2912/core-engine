@@ -4,12 +4,90 @@
 #include <vector>
 #include <vulkan/vulkan.h>
 
-struct Buffer
+class Buffer
 {
-    VkBuffer handle = VK_NULL_HANDLE;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    size_t capacity = 0;
-    void *map = nullptr;
+public:
+    Buffer() {}
+    Buffer(const Buffer &) = delete;
+    Buffer(Buffer &&buffer) noexcept
+    {
+        mHandle = buffer.mHandle;
+        mMemory = buffer.mMemory;
+        mCapacity = buffer.mCapacity;
+        mMap = buffer.mMap;
+        mDevice = buffer.mDevice;
+
+        buffer.mHandle = VK_NULL_HANDLE;
+        buffer.mMemory = VK_NULL_HANDLE;
+        buffer.mDevice = VK_NULL_HANDLE;
+        buffer.mCapacity = 0;
+        buffer.mMap = nullptr;
+    }
+    Buffer &operator=(const Buffer &) = delete;
+    Buffer &operator=(Buffer &&buffer) noexcept
+    {
+        Destroy();
+
+        mHandle = buffer.mHandle;
+        mMemory = buffer.mMemory;
+        mCapacity = buffer.mCapacity;
+        mMap = buffer.mMap;
+        mDevice = buffer.mDevice;
+
+        buffer.mHandle = VK_NULL_HANDLE;
+        buffer.mMemory = VK_NULL_HANDLE;
+        buffer.mDevice = VK_NULL_HANDLE;
+        buffer.mCapacity = 0;
+        buffer.mMap = nullptr;
+
+        return *this;
+    }
+    ~Buffer()
+    {
+        Destroy();
+    }
+
+    Buffer(size_t size, BufferUsage usage, MemoryProperty memoryProperties)
+    {
+        Create(size, usage, memoryProperties);
+    }
+
+    VkBuffer GetHandle() const
+    {
+        return mHandle;
+    }
+
+    VkDeviceMemory GetMemory() const
+    {
+        return mMemory;
+    }
+
+    size_t GetCapacity() const
+    {
+        return mCapacity;
+    }
+
+    void *GetMap() const
+    {
+        return mMap;
+    }
+
+private:
+    void Create(size_t size, BufferUsage usage, MemoryProperty memoryProperties);
+    void Destroy()
+    {
+        if (mDevice == VK_NULL_HANDLE)
+            return;
+        vkDestroyBuffer(mDevice, mHandle, nullptr);
+        vkFreeMemory(mDevice, mMemory, nullptr);
+    }
+
+private:
+    VkBuffer mHandle = VK_NULL_HANDLE;
+    VkDeviceMemory mMemory = VK_NULL_HANDLE;
+    VkDevice mDevice = VK_NULL_HANDLE;
+    size_t mCapacity = 0;
+    void *mMap = nullptr;
 };
 
 struct ImageDeprecated

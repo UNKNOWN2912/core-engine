@@ -13,7 +13,7 @@ void FrameBuffer::Create(const glm::uvec2 &size, const std::vector<VkImageView> 
             .width = size.x,
             .height = size.y,
             .layers = layers,
-        };
+    };
 
     vkCreateFramebuffer(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
 }

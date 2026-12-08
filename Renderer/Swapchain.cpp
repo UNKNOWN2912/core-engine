@@ -22,7 +22,7 @@ uint32_t Swapchain::GetNextImageIndex(const Semaphore &semaphore, const Fence &f
     return imageIndex;
 }
 
-void Swapchain::CreateSwapchain(VkSurfaceKHR surface, ImageFormat format, ColorSpace colorSpace, PresentMode presentMode, ImageUsage usage)
+void Swapchain::Create(VkSurfaceKHR surface, ImageFormat format, ColorSpace colorSpace, PresentMode presentMode, ImageUsage usage)
 {
     VkSurfaceCapabilitiesKHR capabilities;
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(GraphicsContext::GetCurrentContext().GetPhysicalDevice(), surface, &capabilities);
@@ -52,7 +52,7 @@ void Swapchain::CreateSwapchain(VkSurfaceKHR surface, ImageFormat format, ColorS
             .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
             .presentMode = GetVulkanPresentMode(presentMode),
             .clipped = VK_TRUE,
-        };
+    };
 
     vkCreateSwapchainKHR(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
 
@@ -81,14 +81,13 @@ void Swapchain::CreateSwapchain(VkSurfaceKHR surface, ImageFormat format, ColorS
     mFormat = format;
 }
 
-void Swapchain::DestroySwapchain()
+void Swapchain::Destroy()
 {
     for (ImageDeprecated &image : mImages)
     {
         vkDestroyImageView(GraphicsContext::GetCurrentContext().GetDevice(), image.view, nullptr);
     }
     vkDestroySwapchainKHR(GraphicsContext::GetCurrentContext().GetDevice(), mHandle, nullptr);
-    *this = Swapchain();
 }
 ImageFormat Swapchain::GetFormat() const
 {

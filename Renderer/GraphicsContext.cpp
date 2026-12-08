@@ -27,7 +27,7 @@ void GraphicsContext::Create(DeviceType deviceType)
                 .pEngineName = "unknown-engine",
                 .engineVersion = VK_MAKE_VERSION(1, 0, 0),
                 .apiVersion = VK_API_VERSION_1_4,
-            };
+        };
 
         VkInstanceCreateInfo createInfo = {};
         createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
@@ -72,7 +72,7 @@ void GraphicsContext::Create(DeviceType deviceType)
                 .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT,
                 .pfnUserCallback = validationCallback,
                 .pUserData = nullptr,
-            };
+        };
 
         auto createDebugMessenger = (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(mInstance, "vkCreateDebugUtilsMessengerEXT");
 
@@ -135,13 +135,13 @@ void GraphicsContext::Create(DeviceType deviceType)
         VkPhysicalDeviceDescriptorIndexingFeatures indexingFeatures =
             {
                 .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES,
-            };
+        };
 
         VkPhysicalDeviceFeatures2 features =
             {
                 .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
                 .pNext = &indexingFeatures,
-            };
+        };
 
         vkGetPhysicalDeviceFeatures2(mPhysicalDevice, &features);
 
@@ -211,6 +211,12 @@ void GraphicsContext::Create(DeviceType deviceType)
 void GraphicsContext::Destroy()
 {
     CHROME_TRACE_FUNCTION();
+    if (mInstance == VK_NULL_HANDLE)
+        return;
+
+    if (mCurrentContext == this)
+        mCurrentContext = nullptr;
+
     auto destroyDebugMessenger = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(mInstance, "vkDestroyDebugUtilsMessengerEXT");
     destroyDebugMessenger(mInstance, mMessenger, nullptr);
     vkDestroyCommandPool(mDevice, mCommandPool, nullptr);

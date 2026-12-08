@@ -28,12 +28,82 @@ struct ShadowPushConstant
     uint32_t projectionIndex;
 };
 
+class Light;
+class Renderer;
+
+class ShadowMapRenderer
+{
+public:
+    ShadowMapRenderer(const ShadowMapRenderer &) = delete;
+    ShadowMapRenderer(ShadowMapRenderer &&shadowMapRenderer) noexcept
+    {
+        mCommandBuffer = std::move(shadowMapRenderer.mCommandBuffer);
+        mPointLightPipeline = std::move(shadowMapRenderer.mPointLightPipeline);
+        mDirectionalShadowPipeline = std::move(shadowMapRenderer.mDirectionalShadowPipeline);
+        mRenderPass = std::move(shadowMapRenderer.mRenderPass);
+        mDescriptor = std::move(shadowMapRenderer.mDescriptor);
+        mUniformBuffer = std::move(shadowMapRenderer.mUniformBuffer);
+        mUniformData = std::move(shadowMapRenderer.mUniformData);
+        mSampler = std::move(shadowMapRenderer.mSampler);
+        mCamera = std::move(shadowMapRenderer.mCamera);
+    }
+    ShadowMapRenderer &operator=(const ShadowMapRenderer &) = delete;
+    ShadowMapRenderer &operator=(ShadowMapRenderer &&shadowMapRenderer) noexcept
+    {
+        Destroy();
+
+        mCommandBuffer = std::move(shadowMapRenderer.mCommandBuffer);
+        mPointLightPipeline = std::move(shadowMapRenderer.mPointLightPipeline);
+        mDirectionalShadowPipeline = std::move(shadowMapRenderer.mDirectionalShadowPipeline);
+        mRenderPass = std::move(shadowMapRenderer.mRenderPass);
+        mDescriptor = std::move(shadowMapRenderer.mDescriptor);
+        mUniformBuffer = std::move(shadowMapRenderer.mUniformBuffer);
+        mUniformData = std::move(shadowMapRenderer.mUniformData);
+        mSampler = std::move(shadowMapRenderer.mSampler);
+        mCamera = std::move(shadowMapRenderer.mCamera);
+
+        return *this;
+    }
+    ShadowMapRenderer() = default;
+    ShadowMapRenderer(const Renderer &renderer)
+    {
+        if (GraphicsContext::HasBindedContext())
+            Create(renderer);
+    }
+    ~ShadowMapRenderer()
+    {
+        Destroy();
+    }
+
+    void GeneratePointLightShadowMap(Light &light, const std::vector<RenderCommand> &renderCommand);
+    void GenerateDirectionalLightShadowMap(Light &light, const std::vector<RenderCommand> &renderCommand);
+    void GenerateSpotLightShadowMap(Light &light, const std::vector<RenderCommand> &renderCommand);
+
+    glm::mat4 GetDirectionalProjection(const Light &light, uint32_t cascadeIndex) const;
+    glm::mat4 GetPointProjection(const Light &light, const glm::vec3 &front, const glm::vec3 &up) const;
+
+    glm::mat4 GetTightlyBoundedMatrix(const Light &light, const Camera &camera) const;
+
+    void GenerateShadowMap(Light &light, const std::vector<RenderCommand> &renderCommand);
+
+private:
+    void Create(const Renderer &renderer);
+    void Destroy();
+
+    CommandBuffer mCommandBuffer;
+    Shader mPointLightPipeline;
+    Shader mDirectionalShadowPipeline;
+    RenderPass mRenderPass;
+    Descriptor mDescriptor;
+    UniformBuffer mUniformBuffer;
+    ShadowMapUniformData mUniformData;
+    Sampler mSampler;
+    Camera mCamera;
+};
+
 class Light
 {
 public:
-    static void Initialize();
-    static void Terminate();
-
     const glm::vec3 &GetPosition() const;
     const glm::vec3 &GetDirection() const;
     const glm::vec3 &GetColor() const;
@@ -54,12 +124,7 @@ public:
     void SetType(LightType type);
     void SetCamera(const Camera &camera);
 
-    void GenerateShadowMap(const std::vector<RenderCommand> &renderCommand);
-
     bool IsShadowMapOutdated() const;
-
-    glm::mat4 GetDirectionalProjection(uint32_t cascadeIndex) const;
-    glm::mat4 GetPointProjection(const glm::vec3 &front, const glm::vec3 &up) const;
 
     Light() = default;
     Light(const Light &light) = delete;
@@ -124,6 +189,8 @@ public:
 
 private:
     friend class Editor;
+    friend class ShadowMapRenderer;
+
     glm::vec3 mPosition = glm::vec3(0, 0, 0);
     glm::vec3 mDirection = glm::vec3(0, -1, 0);
     glm::vec3 mColor = glm::vec3(1, 1, 1);
@@ -137,18 +204,8 @@ private:
     bool mIsCubeMap = false;
 
     Image mShadowMap;
-
     // ImageDeprecated mShadowMap;
     LightType mType = LightType::PointLight;
-
-    static CommandBuffer mCommandBuffer;
-    static Shader mPointLightPipeline;
-    static Shader mDirectionalShadowPipeline;
-    static RenderPass mRenderPass;
-    static Descriptor mDescriptor;
-    static UniformBuffer mUniformBuffer;
-    static ShadowMapUniformData mUniformData;
-    static Sampler mSampler;
 
     Camera mCamera;
     bool mUseTightMatrix = false;

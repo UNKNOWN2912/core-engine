@@ -5,28 +5,26 @@
 void InstanceBuffer::SetData(void *data, size_t size)
 {
     CHROME_TRACE_FUNCTION();
-    if (mStagingBuffer.capacity < size || mStagingBuffer.handle == VK_NULL_HANDLE)
+    if (mStagingBuffer.GetCapacity() < size || mStagingBuffer.GetHandle() == VK_NULL_HANDLE)
     {
-        mStagingBuffer = CreateBuffer(size, BufferUsage::TransferSource, MemoryProperty::HostVisible | MemoryProperty::HostCoherent);
+        mStagingBuffer = Buffer(size, BufferUsage::TransferSource, MemoryProperty::HostVisible | MemoryProperty::HostCoherent);
     }
 
-    if (mBuffer.capacity < size || mBuffer.handle == VK_NULL_HANDLE)
+    if (mBuffer.GetCapacity() < size || mBuffer.GetHandle() == VK_NULL_HANDLE)
     {
-        mBuffer = CreateBuffer(size, BufferUsage::VertexBuffer | BufferUsage::Storage | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
+        mBuffer = Buffer(size, BufferUsage::VertexBuffer | BufferUsage::Storage | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
     }
 
     if (data != nullptr)
-        memcpy(mStagingBuffer.map, data, size);
+        memcpy(mStagingBuffer.GetMap(), data, size);
     else
-        memset(mStagingBuffer.map, 0, size);
+        memset(mStagingBuffer.GetMap(), 0, size);
 
     TransferBufferData(mStagingBuffer, mBuffer);
 }
 
 void InstanceBuffer::Destroy()
 {
-    DestroyBuffer(mBuffer);
-    DestroyBuffer(mStagingBuffer);
 
     mBuffer = {};
     mStagingBuffer = {};

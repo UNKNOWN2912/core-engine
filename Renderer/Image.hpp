@@ -16,8 +16,6 @@ public:
     ~Image();
     Image(const glm::uvec2 &size, ImageFormat format, ImageUsage usage, ImageType type = ImageType::TwoDimensional, ImageAspect aspect = ImageAspect::Color, MemoryProperty memoryProperty = MemoryProperty::DeviceLocal, SampleCount sampleCount = SampleCount::One, uint32_t layerCount = 1, uint32_t mipmapCount = 1, uint32_t depth = 1, bool isCubeMap = false);
 
-    void Copy(const Image &image);
-
     static Image CreateColorAttachment(const glm::uvec2 &size, ImageUsage additionalUsage, SampleCount sampleCount, uint32_t layerCount, uint32_t mipmapCount);
     static Image CreateDepthAttachment(const glm::uvec2 &size, ImageUsage additionalUsage, SampleCount sampleCount, uint32_t layerCount, uint32_t mipmapCount);
     static Image CreateCubeMap(const glm::uvec2 &size, ImageFormat format, ImageUsage usage, ImageAspect aspect, MemoryProperty memoryProperty, SampleCount sampleCount, uint32_t mipmapCount);

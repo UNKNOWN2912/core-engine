@@ -5,22 +5,16 @@ StorageBuffer &StorageBuffer::operator=(StorageBuffer &&buffer) noexcept
 {
     Destroy();
 
-    mBuffer = buffer.mBuffer;
-    mStagingBuffer = buffer.mStagingBuffer;
-
-    buffer.mBuffer = {};
-    buffer.mStagingBuffer = {};
+    mBuffer = std::move(buffer.mBuffer);
+    mStagingBuffer = std::move(buffer.mStagingBuffer);
 
     return *this;
 }
 
 StorageBuffer::StorageBuffer(StorageBuffer &&buffer) noexcept
 {
-    mBuffer = buffer.mBuffer;
-    mStagingBuffer = buffer.mStagingBuffer;
-
-    buffer.mBuffer = {};
-    buffer.mStagingBuffer = {};
+    mBuffer = std::move(buffer.mBuffer);
+    mStagingBuffer = std::move(buffer.mStagingBuffer);
 }
 
 StorageBuffer::StorageBuffer(size_t size, void *data)
@@ -35,8 +29,8 @@ StorageBuffer::~StorageBuffer()
 
 void StorageBuffer::Create(void *data, size_t size)
 {
-    mStagingBuffer = CreateBuffer(size, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
-    mBuffer = CreateBuffer(size, BufferUsage::Storage | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
+    mStagingBuffer = Buffer(size, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
+    mBuffer = Buffer(size, BufferUsage::Storage | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
 
     if (data != nullptr)
     {
@@ -46,14 +40,12 @@ void StorageBuffer::Create(void *data, size_t size)
 
 void StorageBuffer::SetData(void *data, size_t size)
 {
-    memcpy(mStagingBuffer.map, data, size);
+    memcpy(mStagingBuffer.GetMap(), data, size);
     TransferBufferData(mStagingBuffer, mBuffer);
 }
 
 void StorageBuffer::Destroy()
 {
-    DestroyBuffer(mStagingBuffer);
-    DestroyBuffer(mBuffer);
 }
 
 const Buffer &StorageBuffer::GetBuffer() const

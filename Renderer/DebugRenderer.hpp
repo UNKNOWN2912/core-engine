@@ -28,8 +28,44 @@ struct LineVertex
 class DebugRenderer
 {
 public:
-    void Initialize();
-    void Terminate();
+    DebugRenderer(const DebugRenderer &) = delete;
+    DebugRenderer(DebugRenderer &&debugRenderer) noexcept
+    {
+        mLineShader = std::move(debugRenderer.mLineShader);
+        mLineVertices = std::move(debugRenderer.mLineVertices);
+        mLineIndices = std::move(debugRenderer.mLineIndices);
+        mEnabled = std::move(debugRenderer.mEnabled);
+        mDebugLineId = std::move(debugRenderer.mDebugLineId);
+        mLineMesh = std::move(debugRenderer.mLineMesh);
+        mPointMesh = std::move(debugRenderer.mPointMesh);
+        mEnabled = debugRenderer.mEnabled;
+        debugRenderer.mEnabled = false;
+    }
+    DebugRenderer &operator=(const DebugRenderer &) = delete;
+    DebugRenderer &operator=(DebugRenderer &&debugRenderer) noexcept
+    {
+
+        mLineShader = std::move(debugRenderer.mLineShader);
+        mLineVertices = std::move(debugRenderer.mLineVertices);
+        mLineIndices = std::move(debugRenderer.mLineIndices);
+        mEnabled = std::move(debugRenderer.mEnabled);
+        mDebugLineId = std::move(debugRenderer.mDebugLineId);
+        mLineMesh = std::move(debugRenderer.mLineMesh);
+        mPointMesh = std::move(debugRenderer.mPointMesh);
+        mEnabled = debugRenderer.mEnabled;
+        debugRenderer.mEnabled = false;
+
+        return *this;
+    }
+    DebugRenderer(bool create = false)
+    {
+        if (create)
+            Initialize();
+    }
+    ~DebugRenderer()
+    {
+        Terminate();
+    }
 
     void Enable(bool enable);
 
@@ -46,6 +82,10 @@ public:
     void Flush();
 
     bool IsEnabled() const;
+
+private:
+    void Initialize();
+    void Terminate();
 
 private:
     Shader mLineShader;

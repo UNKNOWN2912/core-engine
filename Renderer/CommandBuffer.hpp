@@ -21,7 +21,7 @@ public:
     ~CommandBuffer();
 
 private:
-    void Create(VkCommandPool commandPool = GraphicsContext::GetCurrentContext().GetCommandPool());
+    void Create(VkCommandPool commandPool);
     void Destroy();
 
     VkCommandBuffer mHandle = VK_NULL_HANDLE;

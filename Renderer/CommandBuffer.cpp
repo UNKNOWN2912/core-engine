@@ -29,7 +29,7 @@ void CommandBuffer::BeginRecording(bool oneTimeSubmit)
         {
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .flags = usage,
-        };
+    };
 
     VkResult result = vkBeginCommandBuffer(mHandle, &beginInfo);
 }
@@ -69,6 +69,10 @@ VkCommandBuffer CommandBuffer::GetHandle() const
 
 CommandBuffer::CommandBuffer()
 {
+    if (GraphicsContext::HasBindedContext() && GraphicsContext::GetCurrentContext().GetCommandPool() != VK_NULL_HANDLE)
+    {
+        Create(GraphicsContext::GetCurrentContext().GetCommandPool());
+    }
 }
 
 CommandBuffer::CommandBuffer(VkCommandPool commandPool)

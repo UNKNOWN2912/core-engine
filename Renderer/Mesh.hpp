@@ -36,22 +36,78 @@ class Mesh
 {
 public:
     Mesh() = default;
+    Mesh(const Mesh &) = delete;
+    Mesh(Mesh &&mesh) noexcept
+    {
+        mName = std::move(mesh.mName);
+        mVertexSize = mesh.mVertexSize;
+        mIndexSize = mesh.mIndexSize;
+        mStagingVertexBuffer = std::move(mesh.mStagingVertexBuffer);
+        mStagingIndexBuffer = std::move(mesh.mStagingIndexBuffer);
+        mVertexBuffer = std::move(mesh.mVertexBuffer);
+        mIndexBuffer = std::move(mesh.mIndexBuffer);
+        mMinVertex = mesh.mMinVertex;
+        mMaxVertex = mesh.mMaxVertex;
+        mCenter = mesh.mCenter;
+        mStandardMesh = mesh.mStandardMesh;
+        mIsValid = mesh.mIsValid;
+
+        mesh.mVertexSize = {};
+        mesh.mIndexSize = {};
+        mesh.mMinVertex = {};
+        mesh.mMaxVertex = {};
+        mesh.mCenter = {};
+        mesh.mStandardMesh = {};
+        mesh.mIsValid = {};
+    }
+    Mesh &operator=(const Mesh &) = delete;
+    Mesh &operator=(Mesh &&mesh) noexcept
+    {
+        Destroy();
+
+        mName = std::move(mesh.mName);
+        mVertexSize = mesh.mVertexSize;
+        mIndexSize = mesh.mIndexSize;
+        mStagingVertexBuffer = std::move(mesh.mStagingVertexBuffer);
+        mStagingIndexBuffer = std::move(mesh.mStagingIndexBuffer);
+        mVertexBuffer = std::move(mesh.mVertexBuffer);
+        mIndexBuffer = std::move(mesh.mIndexBuffer);
+        mMinVertex = mesh.mMinVertex;
+        mMaxVertex = mesh.mMaxVertex;
+        mCenter = mesh.mCenter;
+        mStandardMesh = mesh.mStandardMesh;
+        mIsValid = mesh.mIsValid;
+
+        mesh.mVertexSize = {};
+        mesh.mIndexSize = {};
+        mesh.mMinVertex = {};
+        mesh.mMaxVertex = {};
+        mesh.mCenter = {};
+        mesh.mStandardMesh = {};
+        mesh.mIsValid = {};
+
+        return *this;
+    }
     Mesh(void *vertices, size_t vertexSize, uint32_t *indices, size_t indexSize);
     Mesh(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices);
+    ~Mesh()
+    {
+        Destroy();
+    }
 
     void SetData(const void *vertices, size_t vertexSize, const uint32_t *indices, size_t indexSize);
     void SetData(const std::vector<Vertex> &vertices, const std::vector<uint32_t> &indices);
 
     void GetMinMax(const glm::mat4 model, glm::vec3 &min, glm::vec3 &max) const
     {
-        Vertex *data = (Vertex *)mStagingVertexBuffer.map;
+        Vertex *data = (Vertex *)mStagingVertexBuffer.GetMap();
 
         if (IsStandardMesh() && !IsEmpty())
         {
             min = glm::vec3(FLT_MAX);
             max = glm::vec3(-FLT_MAX);
 
-            for (uint32_t i = 0; i < mVertexBuffer.capacity / sizeof(Vertex); i++)
+            for (uint32_t i = 0; i < mVertexBuffer.GetCapacity() / sizeof(Vertex); i++)
             {
                 glm::vec3 position = model * glm::vec4(data[i].position, 1.f);
 
@@ -73,17 +129,15 @@ public:
 
     void *GetVertexData() const
     {
-        return mStagingVertexBuffer.map;
+        return mStagingVertexBuffer.GetMap();
     }
 
     void *GetIndexData() const
     {
-        return mStagingIndexBuffer.map;
+        return mStagingIndexBuffer.GetMap();
     }
 
     bool IsValid() const;
-
-    void Destroy();
 
     const Buffer &GetVertexBuffer() const;
     const Buffer &GetIndexBuffer() const;
@@ -110,7 +164,7 @@ public:
 
     bool IsEmpty() const
     {
-        return mStagingVertexBuffer.capacity == 0;
+        return mStagingVertexBuffer.GetCapacity() == 0;
     }
 
     const glm::vec3 &GetMinVertex() const
@@ -129,9 +183,10 @@ public:
     }
 
 private:
-    std::string mName;
-
     friend class Renderer;
+    void Destroy();
+
+    std::string mName;
 
     size_t mVertexSize = 0;
     size_t mIndexSize = 0;

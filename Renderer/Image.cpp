@@ -29,7 +29,7 @@ void Image::Create(const glm::uvec2 &size, ImageFormat format, ImageUsage usage,
             .usage = GetVulkanImageUsage(usage),
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        };
+    };
 
     vkCreateImage(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
 
@@ -41,7 +41,7 @@ void Image::Create(const glm::uvec2 &size, ImageFormat format, ImageUsage usage,
             .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             .allocationSize = requirements.size,
             .memoryTypeIndex = FindMemoryTypeIndex(requirements.memoryTypeBits, GetVulkanMemoryProperty(memoryProperty)),
-        };
+    };
 
     vkAllocateMemory(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, nullptr, &mMemory);
     vkBindImageMemory(GraphicsContext::GetCurrentContext().GetDevice(), mHandle, mMemory, 0);
@@ -147,11 +147,6 @@ Image::Image(const glm::uvec2 &size, ImageFormat format, ImageUsage usage, Image
     Create(size, format, usage, type, aspect, memoryProperty, sampleCount, layerCount, mipmapCount, depth, isCubeMap);
 }
 
-void Image::Copy(const Image &image)
-{
-    Create(image.mSize, image.mFormat, image.mUsage, image.mImageType, image.mAspect, image.mMemoryProperty, image.mSampleCount, image.mLayerCount, image.mMipmapCount, image.mDepth, image.mIsCubemap);
-}
-
 Image Image::CreateColorAttachment(const glm::uvec2 &size, ImageUsage additionalUsage, SampleCount sampleCount, uint32_t layerCount, uint32_t mipmapCount)
 {
     return Image(size, ImageFormat::BGRA8, ImageUsage::ColorAttachment | additionalUsage, ImageType::TwoDimensional, ImageAspect::Color, MemoryProperty::DeviceLocal, sampleCount, layerCount, mipmapCount, 1);
@@ -190,7 +185,7 @@ void Image::TransitionLayout(ImageLayout newLayout)
                     .baseArrayLayer = 0,
                     .layerCount = mLayerCount,
                 },
-        };
+    };
 
     vkCmdPipelineBarrier(commandBuffer.GetHandle(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
     commandBuffer.EndRecording();
@@ -218,7 +213,7 @@ void Image::CmdTransitionLayout(const CommandBuffer &commandBuffer, ImageLayout 
                     .baseArrayLayer = 0,
                     .layerCount = mLayerCount,
                 },
-        };
+    };
 
     vkCmdPipelineBarrier(commandBuffer.GetHandle(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 
@@ -227,10 +222,10 @@ void Image::CmdTransitionLayout(const CommandBuffer &commandBuffer, ImageLayout 
 
 void Image::SetData(const void *data, const glm::uvec2 &size, const glm::uvec2 &offset, uint32_t layerIndex, uint32_t mipmapIndex)
 {
-    Buffer buffer = CreateBuffer(mMemorySize, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
-    memcpy(buffer.map, data, GetImageFormatMemorySize(mFormat) * size.x * size.y);
+    Buffer buffer = Buffer(mMemorySize, BufferUsage::TransferSource, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
+    memcpy(buffer.GetMap(), data, GetImageFormatMemorySize(mFormat) * size.x * size.y);
 
-    CommandBuffer commandBuffer = CommandBuffer(GraphicsContext::GetCurrentContext().GetCommandPool());
+    CommandBuffer commandBuffer = CommandBuffer();
     commandBuffer.BeginRecording();
 
     CmdTransitionLayout(commandBuffer, ImageLayout::TransferDestination);
@@ -249,9 +244,9 @@ void Image::SetData(const void *data, const glm::uvec2 &size, const glm::uvec2 &
                 },
             .imageOffset = {int32_t(offset.x), int32_t(offset.y), 0},
             .imageExtent = {size.x, size.y, 1},
-        };
+    };
 
-    vkCmdCopyBufferToImage(commandBuffer.GetHandle(), buffer.handle, mHandle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    vkCmdCopyBufferToImage(commandBuffer.GetHandle(), buffer.GetHandle(), mHandle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
     CmdTransitionLayout(commandBuffer, ImageLayout::ShaderRead);
 
@@ -351,7 +346,7 @@ uint32_t GetImageFormatComponentCount(ImageFormat format)
             {ImageFormat::D24S8, 2},
             {ImageFormat::BGRA8, 4},
             {ImageFormat::BGRA8UNORM, 4},
-        };
+    };
 
     for (auto [f, count] : formatComponentMap)
     {
@@ -414,7 +409,7 @@ size_t GetImageFormatMemorySize(ImageFormat format)
             {ImageFormat::D24S8, 4 * 2},
             {ImageFormat::BGRA8, 1 * 4},
             {ImageFormat::BGRA8UNORM, 1 * 4},
-        };
+    };
 
     for (auto [f, count] : formatComponentMap)
     {

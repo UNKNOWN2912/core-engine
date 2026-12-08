@@ -14,8 +14,8 @@ void Renderer::Initialize(const RendererSpecification &specification)
     mTextureDescriptor = std::move(Descriptor(std::initializer_list<DescriptorLayout>{{DescriptorType::CombinedSampler, ShaderStage::Fragment, 1024}}));
     mShadowMapDescriptor = std::move(Descriptor(std::initializer_list<DescriptorLayout>{{DescriptorType::CombinedSampler, ShaderStage::Fragment, 1024}}));
 
-    mCommandBuffer = CommandBuffer(GraphicsContext::GetCurrentContext().GetCommandPool());
-    mPresentCommandBuffer = CommandBuffer(GraphicsContext::GetCurrentContext().GetCommandPool());
+    mCommandBuffer = CommandBuffer();
+    mPresentCommandBuffer = CommandBuffer();
 
     if (mSampleCount != SampleCount::One)
     {
@@ -30,6 +30,8 @@ void Renderer::Initialize(const RendererSpecification &specification)
         CreateSceneFrameBuffer();
     }
 
+    mShadowMapRenderer = ShadowMapRenderer(*this);
+
     mSampler = Sampler(Filter::Linear, Filter::Linear, AddressMode::Repeat, AddressMode::Repeat, AddressMode::Repeat, true, CompareType::Less);
 
     mPresentInputDescriptor = Descriptor(std::initializer_list<DescriptorLayout>{
@@ -38,13 +40,13 @@ void Renderer::Initialize(const RendererSpecification &specification)
         {DescriptorType::StorageImage, ShaderStage::Fragment},
     });
 
-    mPresentInputDescriptor.UpdateImage(mSceneResolveAttachment, ImageLayout::ShaderRead, mSampler, 0);
-    mPresentInputDescriptor.UpdateImage(mSceneResolveDepthAttachment, ImageLayout::ShaderRead, mSampler, 1);
+    mPresentInputDescriptor.UpdateImage(mSceneResolveAttachment, mSampler, 0);
+    mPresentInputDescriptor.UpdateImage(mSceneResolveDepthAttachment, mSampler, 1);
 
     CreatePresentRenderPass();
     CreatePresentPipeline();
-    mImageAcquiredSemaphore.CreateSemaphore();
-    mSwapchainRenderFinished.CreateSemaphore();
+    mImageAcquiredSemaphore = Semaphore(true);
+    mSwapchainRenderFinished = Semaphore(true);
 
     mLight.reserve(1000);
 
@@ -76,10 +78,8 @@ void Renderer::Initialize(const RendererSpecification &specification)
 void Renderer::Terminate()
 {
     vkDeviceWaitIdle(GraphicsContext::GetCurrentContext().GetDevice());
-    DestroyImage(mSceneColorAttachment);
-    DestroyImage(mSceneResolveAttachment);
     mSceneRenderPass.DestroyRenderPass();
-    mPresentInputDescriptor.Destroy();
+    mPresentInputDescriptor = Descriptor();
     mPresentRenderPass.DestroyRenderPass();
 }
 
@@ -117,13 +117,13 @@ void Renderer::Move(Renderer &&renderer)
     mResolution = renderer.mResolution;
     mSceneRenderPass = std::move(renderer.mSceneRenderPass);
     mSceneFrameBuffer = std::move(renderer.mSceneFrameBuffer);
-    mSceneColorAttachment = (renderer.mSceneColorAttachment);
-    mSceneResolveAttachment = (renderer.mSceneResolveAttachment);
-    mSceneDepthAttachment = (renderer.mSceneDepthAttachment);
-    mSceneResolveDepthAttachment = (renderer.mSceneResolveDepthAttachment);
+    mSceneColorAttachment = std::move(renderer.mSceneColorAttachment);
+    mSceneResolveAttachment = std::move(renderer.mSceneResolveAttachment);
+    mSceneDepthAttachment = std::move(renderer.mSceneDepthAttachment);
+    mSceneResolveDepthAttachment = std::move(renderer.mSceneResolveDepthAttachment);
     mCommandBuffer = std::move(renderer.mCommandBuffer);
-    mImageAcquiredSemaphore = renderer.mImageAcquiredSemaphore;
-    mSwapchainRenderFinished = renderer.mSwapchainRenderFinished;
+    mImageAcquiredSemaphore = std::move(renderer.mImageAcquiredSemaphore);
+    mSwapchainRenderFinished = std::move(renderer.mSwapchainRenderFinished);
     mPresentShader = std::move(renderer.mPresentShader);
     mPresentRenderPass = std::move(renderer.mPresentRenderPass);
     mPresentCommandBuffer = std::move(renderer.mPresentCommandBuffer);
@@ -138,6 +138,7 @@ void Renderer::Move(Renderer &&renderer)
     mViewportSize = renderer.mViewportSize;
     mDepthPrepassShader = std::move(renderer.mDepthPrepassShader);
     mInputInt = renderer.mInputInt;
+    mShadowMapRenderer = std::move(renderer.mShadowMapRenderer);
 
     renderer.mFrameInfo = {};
     renderer.mSpecification = {};
@@ -204,12 +205,12 @@ void Renderer::EndFrame(const glm::vec4 &clearColor)
                 .height = (float)mViewportSize.y,
                 .minDepth = 0.f,
                 .maxDepth = 1.f,
-            };
+        };
 
         VkRect2D scissor =
             {
                 .extent = {(uint32_t)viewport.width, (uint32_t)viewport.height},
-            };
+        };
 
         vkCmdSetViewport(mCommandBuffer.GetHandle(), 0, 1, &viewport);
         vkCmdSetScissor(mCommandBuffer.GetHandle(), 0, 1, &scissor);
@@ -266,12 +267,12 @@ void Renderer::SetSampleCount(const SampleCount &sampleCount)
 Surface Renderer::CreateSurface(const Window &window, ImageFormat format)
 {
     Surface surface;
-    surface.handle = window.CreateWindowSurface();
-    surface.swapchain.CreateSwapchain(surface.handle, format, ColorSpace::SRGBNonLinear, PresentMode::Fifo);
+    surface.mHandle = window.CreateWindowSurface();
+    surface.mSwapchain = Swapchain(surface.mHandle, format, ColorSpace::SRGBNonLinear, PresentMode::Fifo);
 
-    for (const ImageDeprecated &image : surface.swapchain.GetImages())
+    for (const ImageDeprecated &image : surface.mSwapchain.GetImages())
     {
-        surface.frameBuffers.emplace_back(image.size, std::vector<VkImageView>{image.view}, mPresentRenderPass);
+        surface.mFrameBuffers.emplace_back(image.size, std::vector<VkImageView>{image.view}, mPresentRenderPass);
     }
 
     return surface;
@@ -281,41 +282,40 @@ void Renderer::ResizeSurface(Surface &surface, ImageFormat format)
 {
     vkDeviceWaitIdle(GraphicsContext::GetCurrentContext().GetDevice());
 
-    surface.frameBuffers.clear();
+    surface.mFrameBuffers.clear();
 
-    surface.swapchain.DestroySwapchain();
+    surface.mSwapchain = Swapchain();
+    surface.mSwapchain = Swapchain(surface.mHandle, format, ColorSpace::SRGBNonLinear, PresentMode::Fifo);
 
-    surface.swapchain.CreateSwapchain(surface.handle, format, ColorSpace::SRGBNonLinear, PresentMode::Fifo);
-
-    for (const ImageDeprecated &image : surface.swapchain.GetImages())
+    for (const ImageDeprecated &image : surface.mSwapchain.GetImages())
     {
-        surface.frameBuffers.emplace_back(image.size, std::vector<VkImageView>{image.view}, mPresentRenderPass);
+        surface.mFrameBuffers.emplace_back(image.size, std::vector<VkImageView>{image.view}, mPresentRenderPass);
     }
 }
 
 void Renderer::Present(Surface &surface)
 {
-    uint32_t imageIndex = surface.swapchain.GetNextImageIndex(mImageAcquiredSemaphore, {});
+    uint32_t imageIndex = surface.mSwapchain.GetNextImageIndex(mImageAcquiredSemaphore, {});
     if (imageIndex == UINT32_MAX)
     {
         return;
     }
 
     mPresentCommandBuffer.BeginRecording();
-    mPresentRenderPass.CmdBeginRenderPass(mPresentCommandBuffer, surface.frameBuffers[imageIndex], surface.swapchain.GetSize(), {{0, 0, 0, 0}});
+    mPresentRenderPass.CmdBeginRenderPass(mPresentCommandBuffer, surface.mFrameBuffers[imageIndex], surface.mSwapchain.GetSize(), {{0, 0, 0, 0}});
 
     VkViewport viewport =
         {
-            .width = (float)surface.swapchain.GetSize().x,
-            .height = (float)surface.swapchain.GetSize().y,
+            .width = (float)surface.mSwapchain.GetSize().x,
+            .height = (float)surface.mSwapchain.GetSize().y,
             .minDepth = 0.f,
             .maxDepth = 1.f,
-        };
+    };
 
     VkRect2D scissor =
         {
             .extent = {(uint32_t)viewport.width, (uint32_t)viewport.height},
-        };
+    };
 
     vkCmdSetViewport(mPresentCommandBuffer.GetHandle(), 0, 1, &viewport);
     vkCmdSetScissor(mPresentCommandBuffer.GetHandle(), 0, 1, &scissor);
@@ -335,7 +335,7 @@ void Renderer::Present(Surface &surface)
 
     mPresentCommandBuffer.QueueSubmit(GraphicsContext::GetCurrentContext().GetQueues().graphics, mImageAcquiredSemaphore, mSwapchainRenderFinished, PipelineStage::ColorAttachmentOutput);
 
-    VkSwapchainKHR swapchain[] = {surface.swapchain.GetHandle()};
+    VkSwapchainKHR swapchain[] = {surface.mSwapchain.GetHandle()};
     VkSemaphore waitSemaphores[] = {mSwapchainRenderFinished.GetHandle()};
 
     VkPresentInfoKHR presentInfo =
@@ -346,7 +346,7 @@ void Renderer::Present(Surface &surface)
             .swapchainCount = 1,
             .pSwapchains = swapchain,
             .pImageIndices = &imageIndex,
-        };
+    };
 
     vkQueuePresentKHR(GraphicsContext::GetCurrentContext().GetQueues().graphics, &presentInfo);
 }
@@ -364,7 +364,7 @@ ShaderConfig Renderer::GetSceneShaderConfig() const
             .colorBlendAttachments = {false},
             .layouts = {Vertex::GetVertexLayout(0, 0)},
             .pushConstantSize = sizeof(PushConstantData),
-        };
+    };
 
 #if USE_DEPTH_PREPASS
     config.compare = CompareType::Equal;
@@ -427,10 +427,10 @@ void Renderer::AddLight(const Light &light)
 
     if (light.GetType() == LightType::DirectionalLight)
     {
-        mUniformData.directionalMatrix1 = light.GetDirectionalProjection(0);
-        mUniformData.directionalMatrix2 = light.GetDirectionalProjection(1);
-        mUniformData.directionalMatrix3 = light.GetDirectionalProjection(2);
-        mUniformData.directionalMatrix4 = light.GetDirectionalProjection(3);
+        mUniformData.directionalMatrix1 = mShadowMapRenderer.GetDirectionalProjection(light, 0);
+        mUniformData.directionalMatrix2 = mShadowMapRenderer.GetDirectionalProjection(light, 1);
+        mUniformData.directionalMatrix3 = mShadowMapRenderer.GetDirectionalProjection(light, 2);
+        mUniformData.directionalMatrix4 = mShadowMapRenderer.GetDirectionalProjection(light, 3);
     }
 
     LightUniformData data =
@@ -445,7 +445,7 @@ void Renderer::AddLight(const Light &light)
             .type = (int)light.GetType(),
             .shadowMapIndex = (int)index,
             .castShadow = true,
-        };
+    };
 
     mLight.push_back(data);
 }
@@ -560,15 +560,15 @@ void Renderer::CreateSceneRenderPassMultisampled()
 
 void Renderer::CreateSceneFrameBufferMultisampled()
 {
-    mSceneFrameBuffer = FrameBuffer(mSceneResolveAttachment.size, std::vector<VkImageView>{mSceneResolveAttachment.view, mSceneColorAttachment.view, mSceneResolveDepthAttachment.view, mSceneDepthAttachment.view}, mSceneRenderPass);
+    mSceneFrameBuffer = FrameBuffer(mSceneResolveAttachment.GetSize(), std::vector<std::reference_wrapper<const ImageView>>{mSceneResolveAttachment.GetImageView(), mSceneColorAttachment.GetImageView(), mSceneResolveDepthAttachment.GetImageView(), mSceneDepthAttachment.GetImageView()}, mSceneRenderPass);
 }
 
 void Renderer::CreateSceneAttachmentsMultisampled()
 {
-    mSceneColorAttachment = CreateImage(mResolution, mSpecification.presentationFormat, ImageUsage::ColorAttachment, ImageAspect::Color, MemoryProperty::DeviceLocal, mSampleCount);
-    mSceneResolveAttachment = CreateImage(mResolution, mSpecification.presentationFormat, ImageUsage::ColorAttachment | ImageUsage::Sampler | ImageUsage::TransferSource, ImageAspect::Color, MemoryProperty::DeviceLocal, SampleCount::One);
-    mSceneDepthAttachment = CreateImage(mResolution, ImageFormat::D32, ImageUsage::DepthStencil, ImageAspect::Depth, MemoryProperty::DeviceLocal, mSampleCount);
-    mSceneResolveDepthAttachment = CreateImage(mResolution, ImageFormat::D32, ImageUsage::DepthStencil | ImageUsage::Sampler, ImageAspect::Depth, MemoryProperty::DeviceLocal, SampleCount::One);
+    mSceneColorAttachment = Image(mResolution, mSpecification.presentationFormat, ImageUsage::ColorAttachment, ImageType::TwoDimensional, ImageAspect::Color, MemoryProperty::DeviceLocal, mSampleCount);
+    mSceneResolveAttachment = Image(mResolution, mSpecification.presentationFormat, ImageUsage::ColorAttachment | ImageUsage::Sampler | ImageUsage::TransferSource, ImageType::TwoDimensional, ImageAspect::Color, MemoryProperty::DeviceLocal, SampleCount::One);
+    mSceneDepthAttachment = Image(mResolution, ImageFormat::D32, ImageUsage::DepthStencil, ImageType::TwoDimensional, ImageAspect::Depth, MemoryProperty::DeviceLocal, mSampleCount);
+    mSceneResolveDepthAttachment = Image(mResolution, ImageFormat::D32, ImageUsage::DepthStencil | ImageUsage::Sampler, ImageType::TwoDimensional, ImageAspect::Depth, MemoryProperty::DeviceLocal, SampleCount::One);
 }
 
 void Renderer::CreateSceneRenderPass()
@@ -589,13 +589,13 @@ void Renderer::CreateSceneRenderPass()
 
 void Renderer::CreateSceneFrameBuffer()
 {
-    mSceneFrameBuffer = FrameBuffer(mSceneResolveAttachment.size, std::vector<VkImageView>{mSceneResolveAttachment.view, mSceneResolveDepthAttachment.view}, mSceneRenderPass);
+    mSceneFrameBuffer = FrameBuffer(mSceneResolveAttachment.GetSize(), std::vector<std::reference_wrapper<const ImageView>>{mSceneResolveAttachment.GetImageView(), mSceneResolveDepthAttachment.GetImageView()}, mSceneRenderPass);
 }
 
 void Renderer::CreateSceneAttachments()
 {
-    mSceneResolveAttachment = CreateImage(mResolution, mSpecification.presentationFormat, ImageUsage::ColorAttachment | ImageUsage::Sampler | ImageUsage::TransferSource, ImageAspect::Color, MemoryProperty::DeviceLocal, SampleCount::One);
-    mSceneResolveDepthAttachment = CreateImage(mResolution, ImageFormat::D32, ImageUsage::DepthStencil | ImageUsage::Sampler, ImageAspect::Depth, MemoryProperty::DeviceLocal, SampleCount::One);
+    mSceneResolveAttachment = Image(mResolution, mSpecification.presentationFormat, ImageUsage::ColorAttachment | ImageUsage::Sampler | ImageUsage::TransferSource, ImageType::TwoDimensional, ImageAspect::Color, MemoryProperty::DeviceLocal, SampleCount::One);
+    mSceneResolveDepthAttachment = Image(mResolution, ImageFormat::D32, ImageUsage::DepthStencil | ImageUsage::Sampler, ImageType::TwoDimensional, ImageAspect::Depth, MemoryProperty::DeviceLocal, SampleCount::One);
 }
 
 void Renderer::CreatePresentPipeline()
@@ -606,7 +606,7 @@ void Renderer::CreatePresentPipeline()
             .descriptors = {mPresentInputDescriptor},
             .colorBlendAttachments = {false},
 
-        };
+    };
 
     mPresentShader = Shader("Shaders/fullscreen.vert.spv", "Shaders/fullscreen.frag.spv", mPresentRenderPass, 0, config);
 }
@@ -630,10 +630,10 @@ void Renderer::CmdDrawRenderCommand(const RenderCommand &renderCommand, const Re
     }
 
     uint32_t vertexBufferCount = 1;
-    VkBuffer vertexBuffer[2] = {renderCommand.vertexBuffer->handle};
+    VkBuffer vertexBuffer[2] = {renderCommand.vertexBuffer->GetHandle()};
     if (renderCommand.instanceBuffer != nullptr)
     {
-        vertexBuffer[1] = renderCommand.instanceBuffer->GetBuffer().handle;
+        vertexBuffer[1] = renderCommand.instanceBuffer->GetBuffer().GetHandle();
         vertexBufferCount = 2;
     }
 
@@ -646,7 +646,7 @@ void Renderer::CmdDrawRenderCommand(const RenderCommand &renderCommand, const Re
 
     if (renderCommand.indexBuffer != previousCommand.indexBuffer)
     {
-        vkCmdBindIndexBuffer(mCommandBuffer.GetHandle(), renderCommand.indexBuffer->handle, 0, VK_INDEX_TYPE_UINT32);
+        vkCmdBindIndexBuffer(mCommandBuffer.GetHandle(), renderCommand.indexBuffer->GetHandle(), 0, VK_INDEX_TYPE_UINT32);
     }
 
     VkViewport viewport =
@@ -655,12 +655,12 @@ void Renderer::CmdDrawRenderCommand(const RenderCommand &renderCommand, const Re
             .height = (float)mViewportSize.y,
             .minDepth = 0.f,
             .maxDepth = 1.f,
-        };
+    };
 
     VkRect2D scissor =
         {
             .extent = {(uint32_t)viewport.width, (uint32_t)viewport.height},
-        };
+    };
 
     vkCmdSetViewport(mCommandBuffer.GetHandle(), 0, 1, &viewport);
     vkCmdSetScissor(mCommandBuffer.GetHandle(), 0, 1, &scissor);

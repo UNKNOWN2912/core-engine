@@ -24,8 +24,6 @@ public:
     ImageView(const Image &image, ViewType type, ImageAspect aspect, uint32_t baseLayer = 0, uint32_t layerCount = 1, uint32_t baseMipmapLevel = 0, uint32_t mipmapCount = 1, const Swizzle &swizzle = {});
     ~ImageView();
 
-    void Copy(const ImageView &imageView, const Image &image);
-
     VkImageView GetHandle() const;
     ViewType GetViewType() const;
     ImageAspect GetAspect() const;

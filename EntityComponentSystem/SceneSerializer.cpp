@@ -109,8 +109,8 @@ json::array_t SerializeMeshManager(const MeshManager &meshManager)
 
     for (const auto &[id, mesh] : meshManager.GetMap())
     {
-        fwrite(mesh.GetVertexData(), mesh.GetVertexBuffer().capacity, 1, vertexFile);
-        fwrite(mesh.GetIndexData(), mesh.GetIndexBuffer().capacity, 1, indexFile);
+        fwrite(mesh.GetVertexData(), mesh.GetVertexBuffer().GetCapacity(), 1, vertexFile);
+        fwrite(mesh.GetIndexData(), mesh.GetIndexBuffer().GetCapacity(), 1, indexFile);
 
         json meshJson;
         meshJson["vertexSize"] = mesh.GetVertexSize();

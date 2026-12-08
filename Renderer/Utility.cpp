@@ -25,10 +25,9 @@ uint32_t FindMemoryTypeIndex(uint32_t typeBits, VkMemoryPropertyFlags memoryProp
     return UINT32_MAX;
 }
 
-Buffer CreateBuffer(size_t size, BufferUsage usage, MemoryProperty memoryProperties)
+void Buffer::Create(size_t size, BufferUsage usage, MemoryProperty memoryProperties)
 {
     CHROME_TRACE_FUNCTION();
-    Buffer buffer;
 
     VkBufferCreateInfo createInfo =
         {
@@ -36,42 +35,32 @@ Buffer CreateBuffer(size_t size, BufferUsage usage, MemoryProperty memoryPropert
             .size = size,
             .usage = GetVulkanBufferUsage(usage),
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-        };
+    };
 
-    vkCreateBuffer(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &buffer.handle);
+    vkCreateBuffer(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &mHandle);
 
     VkMemoryRequirements requirements;
-    vkGetBufferMemoryRequirements(GraphicsContext::GetCurrentContext().GetDevice(), buffer.handle, &requirements);
+    vkGetBufferMemoryRequirements(GraphicsContext::GetCurrentContext().GetDevice(), mHandle, &requirements);
 
     VkMemoryAllocateInfo allocateInfo =
         {
             .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             .allocationSize = requirements.size,
             .memoryTypeIndex = FindMemoryTypeIndex(requirements.memoryTypeBits, GetVulkanMemoryProperty(memoryProperties)),
-        };
+    };
 
-    vkAllocateMemory(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, nullptr, &buffer.memory);
+    vkAllocateMemory(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, nullptr, &mMemory);
 
-    buffer.capacity = size;
+    mCapacity = size;
 
-    vkBindBufferMemory(GraphicsContext::GetCurrentContext().GetDevice(), buffer.handle, buffer.memory, 0);
+    vkBindBufferMemory(GraphicsContext::GetCurrentContext().GetDevice(), mHandle, mMemory, 0);
 
     if ((GetVulkanMemoryProperty(memoryProperties) & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) == VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
     {
-        vkMapMemory(GraphicsContext::GetCurrentContext().GetDevice(), buffer.memory, 0, requirements.size, 0, &buffer.map);
+        vkMapMemory(GraphicsContext::GetCurrentContext().GetDevice(), mMemory, 0, requirements.size, 0, &mMap);
     }
 
-    return buffer;
-}
-
-void DestroyBuffer(Buffer &buffer)
-{
-    CHROME_TRACE_FUNCTION();
-    if (buffer.handle == VK_NULL_HANDLE)
-        return;
-    vkDestroyBuffer(GraphicsContext::GetCurrentContext().GetDevice(), buffer.handle, nullptr);
-    vkFreeMemory(GraphicsContext::GetCurrentContext().GetDevice(), buffer.memory, nullptr);
-    buffer = {};
+    mDevice = GraphicsContext::GetCurrentContext().GetDevice();
 }
 
 VkCommandPool CreateCommandPool()
@@ -81,7 +70,7 @@ VkCommandPool CreateCommandPool()
     VkCommandPoolCreateInfo createInfo =
         {
             .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-        };
+    };
 
     VkCommandPool commandPool;
     vkCreateCommandPool(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &commandPool);
@@ -99,10 +88,10 @@ void TransferBufferData(const Buffer &srcBuffer, Buffer &dstBuffer)
         {
             .srcOffset = 0,
             .dstOffset = 0,
-            .size = srcBuffer.capacity,
-        };
+            .size = srcBuffer.GetCapacity(),
+    };
 
-    vkCmdCopyBuffer(commandBuffer, srcBuffer.handle, dstBuffer.handle, 1, &region);
+    vkCmdCopyBuffer(commandBuffer, srcBuffer.GetHandle(), dstBuffer.GetHandle(), 1, &region);
 
     EndCommandBuffer(commandBuffer);
     ExecuteCommandBuffer(commandBuffer, GraphicsContext::GetCurrentContext().GetQueues().transfer);
@@ -137,7 +126,7 @@ void TransitionImageLayout(ImageLayout oldLayout, ImageLayout newLayout, ImageAs
                     .baseArrayLayer = 0,
                     .layerCount = 1,
                 },
-        };
+    };
 
     vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 
@@ -165,9 +154,9 @@ void TransferImageData(const Buffer &srcBuffer, ImageDeprecated &dstImage, Image
                 },
             .imageOffset = {0, 0, 0},
             .imageExtent = {dstImage.size.x, dstImage.size.y, 1},
-        };
+    };
 
-    vkCmdCopyBufferToImage(commandBuffer, srcBuffer.handle, dstImage.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    vkCmdCopyBufferToImage(commandBuffer, srcBuffer.GetHandle(), dstImage.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
     EndCommandBuffer(commandBuffer);
     ExecuteCommandBuffer(commandBuffer, GraphicsContext::GetCurrentContext().GetQueues().transfer);
@@ -186,7 +175,7 @@ VkCommandBuffer AllocateCommandBuffer(VkCommandPool commandPool)
             .commandPool = commandPool,
             .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
             .commandBufferCount = 1,
-        };
+    };
 
     VkCommandBuffer commandBuffer;
     vkAllocateCommandBuffers(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, &commandBuffer);
@@ -200,7 +189,7 @@ void BeginCommandBuffer(VkCommandBuffer commandBuffer, bool singleUse)
         {
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .flags = (singleUse) ? VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT : (VkCommandBufferUsageFlags)0,
-        };
+    };
 
     vkBeginCommandBuffer(commandBuffer, &beginInfo);
 }
@@ -220,7 +209,7 @@ void ExecuteCommandBuffer(VkCommandBuffer commandBuffer, VkQueue queue)
             .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
             .commandBufferCount = 1,
             .pCommandBuffers = &commandBuffer,
-        };
+    };
 
     vkQueueSubmit(queue, 1, &submitInfo, VK_NULL_HANDLE);
 }
@@ -234,7 +223,7 @@ VkShaderModule CreateShaderModuleFromMemory(VkDevice device, const std::vector<u
             .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
             .codeSize = code.size(),
             .pCode = code.data(),
-        };
+    };
 
     VkShaderModule shaderModule;
     vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule);
@@ -269,7 +258,7 @@ VkDescriptorSetLayout CreateDescriptorSetLayout(std::initializer_list<VkDescript
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
             .bindingCount = (uint32_t)bindings.size(),
             .pBindings = bindings.begin(),
-        };
+    };
 
     VkDescriptorSetLayout setLayout;
     vkCreateDescriptorSetLayout(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &setLayout);
@@ -285,7 +274,7 @@ VkDescriptorPool CreateDescriptorPool(std::initializer_list<VkDescriptorPoolSize
             .maxSets = maxSets,
             .poolSizeCount = (uint32_t)poolSizes.size(),
             .pPoolSizes = poolSizes.begin(),
-        };
+    };
 
     VkDescriptorPool descriptorPool;
     vkCreateDescriptorPool(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &descriptorPool);
@@ -302,7 +291,7 @@ VkDescriptorSet AllocateDescriptorSet(VkDescriptorSetLayout setLayout, VkDescrip
             .descriptorPool = descriptorPool,
             .descriptorSetCount = 1,
             .pSetLayouts = &setLayout,
-        };
+    };
 
     VkDescriptorSet set;
     vkAllocateDescriptorSets(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, &set);
@@ -320,7 +309,7 @@ VkPipelineLayout CreatePipelineLayout(std::initializer_list<VkDescriptorSetLayou
             .pSetLayouts = setLayouts.begin(),
             .pushConstantRangeCount = (uint32_t)pushConstant.size(),
             .pPushConstantRanges = pushConstant.begin(),
-        };
+    };
 
     VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
     vkCreatePipelineLayout(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &pipelineLayout);
@@ -351,7 +340,7 @@ ImageDeprecated CreateImage(const glm::uvec2 &size, ImageFormat format, ImageUsa
             .usage = GetVulkanImageUsage(usage),
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        };
+    };
 
     vkCreateImage(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &image.handle);
 
@@ -363,7 +352,7 @@ ImageDeprecated CreateImage(const glm::uvec2 &size, ImageFormat format, ImageUsa
             .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             .allocationSize = requirements.size,
             .memoryTypeIndex = FindMemoryTypeIndex(requirements.memoryTypeBits, GetVulkanMemoryProperty(memoryProperty)),
-        };
+    };
 
     VK_CHECK(vkAllocateMemory(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, nullptr, &image.memory));
     vkBindImageMemory(GraphicsContext::GetCurrentContext().GetDevice(), image.handle, image.memory, 0);
@@ -394,7 +383,7 @@ ImageDeprecated CreateImage(const glm::uvec2 &size, ImageFormat format, ImageUsa
                     .baseArrayLayer = 0,
                     .layerCount = layerCount,
                 },
-        };
+    };
 
     image.size = {size.x, size.y};
 
@@ -428,7 +417,7 @@ ImageDeprecated CreateCubeMapImage(const glm::uvec2 &size, ImageFormat format, I
             .usage = GetVulkanImageUsage(usage),
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-        };
+    };
 
     vkCreateImage(GraphicsContext::GetCurrentContext().GetDevice(), &createInfo, nullptr, &image.handle);
 
@@ -440,7 +429,7 @@ ImageDeprecated CreateCubeMapImage(const glm::uvec2 &size, ImageFormat format, I
             .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             .allocationSize = requirements.size,
             .memoryTypeIndex = FindMemoryTypeIndex(requirements.memoryTypeBits, GetVulkanMemoryProperty(memoryProperty)),
-        };
+    };
 
     VK_CHECK(vkAllocateMemory(GraphicsContext::GetCurrentContext().GetDevice(), &allocateInfo, nullptr, &image.memory));
     vkBindImageMemory(GraphicsContext::GetCurrentContext().GetDevice(), image.handle, image.memory, 0);
@@ -462,7 +451,7 @@ ImageDeprecated CreateCubeMapImage(const glm::uvec2 &size, ImageFormat format, I
                     .baseArrayLayer = 0,
                     .layerCount = 6,
                 },
-        };
+    };
 
     image.size = {size.x, size.y};
     image.format = format;
@@ -497,7 +486,7 @@ VkImageView CreateImageView(VkImage image, ImageFormat format, ImageAspect aspec
                     .baseArrayLayer = 0,
                     .layerCount = 1,
                 },
-        };
+    };
 
     VkImageView view;
     vkCreateImageView(GraphicsContext::GetCurrentContext().GetDevice(), &imageViewCreateInfo, nullptr, &view);

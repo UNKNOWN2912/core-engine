@@ -12,7 +12,7 @@ UniformBuffer::~UniformBuffer()
 UniformBuffer::UniformBuffer(size_t size, void *data)
 {
     CHROME_TRACE_FUNCTION();
-    mBuffer = CreateBuffer(size, BufferUsage::UniformBuffer, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
+    mBuffer = Buffer(size, BufferUsage::UniformBuffer, MemoryProperty::HostCoherent | MemoryProperty::HostVisible);
 
     if (data != nullptr)
     {
@@ -22,32 +22,26 @@ UniformBuffer::UniformBuffer(size_t size, void *data)
 
 UniformBuffer::UniformBuffer(UniformBuffer &&uniformBuffer) noexcept
 {
-    mBuffer = uniformBuffer.mBuffer;
-    uniformBuffer.mBuffer = {};
+    mBuffer = std::move(uniformBuffer.mBuffer);
 }
 
 UniformBuffer &UniformBuffer::operator=(UniformBuffer &&uniformBuffer) noexcept
 {
     Destroy();
 
-    mBuffer = uniformBuffer.mBuffer;
-    uniformBuffer.mBuffer = {};
+    mBuffer = std::move(uniformBuffer.mBuffer);
 
     return *this;
 }
 
 void UniformBuffer::Destroy()
 {
-    if (mBuffer.handle == VK_NULL_HANDLE)
-        return;
-    DestroyBuffer(mBuffer);
-    mBuffer = {};
 }
 
 void UniformBuffer::SetData(void *data)
 {
     CHROME_TRACE_FUNCTION();
-    memcpy(mBuffer.map, data, mBuffer.capacity);
+    memcpy(mBuffer.GetMap(), data, mBuffer.GetCapacity());
 }
 
 const Buffer &UniformBuffer::GetBuffer() const

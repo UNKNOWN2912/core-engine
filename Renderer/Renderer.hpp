@@ -25,11 +25,77 @@ struct RendererSpecification
     ImageFormat presentationFormat = ImageFormat::BGRA8;
 };
 
-struct Surface
+class Surface
 {
-    VkSurfaceKHR handle = VK_NULL_HANDLE;
-    Swapchain swapchain;
-    std::vector<FrameBuffer> frameBuffers;
+public:
+    Surface(const Surface &) = delete;
+    Surface(Surface &&surface) noexcept
+    {
+        mSwapchain = std::move(surface.mSwapchain);
+        mHandle = surface.mHandle;
+        mFrameBuffers = std::move(surface.mFrameBuffers);
+
+        surface.mHandle = VK_NULL_HANDLE;
+    }
+    Surface &operator=(const Surface &) = delete;
+    Surface &operator=(Surface &&surface) noexcept
+    {
+        Destroy();
+
+        mSwapchain = std::move(surface.mSwapchain);
+        mHandle = surface.mHandle;
+        mFrameBuffers = std::move(surface.mFrameBuffers);
+
+        surface.mHandle = VK_NULL_HANDLE;
+
+        return *this;
+    }
+    Surface()
+    {
+    }
+    ~Surface()
+    {
+        Destroy();
+    }
+
+    VkSurfaceKHR GetHandle() const
+    {
+        return mHandle;
+    }
+
+    const Swapchain &GetSwapchain() const
+    {
+        return mSwapchain;
+    }
+
+    Swapchain &GetSwapchain()
+    {
+        return mSwapchain;
+    }
+
+    std::vector<FrameBuffer> &GetFrameBuffers()
+    {
+        return mFrameBuffers;
+    }
+    const std::vector<FrameBuffer> &GetFrameBuffers() const
+    {
+        return mFrameBuffers;
+    }
+
+private:
+    void Destroy()
+    {
+        mFrameBuffers.clear();
+        mSwapchain = Swapchain();
+        vkDestroySurfaceKHR(GraphicsContext::GetCurrentContext().GetInstance(), mHandle, nullptr);
+    }
+
+private:
+    friend class Renderer;
+
+    VkSurfaceKHR mHandle = VK_NULL_HANDLE;
+    Swapchain mSwapchain;
+    std::vector<FrameBuffer> mFrameBuffers;
 };
 
 struct RendererMaterialObject
@@ -165,6 +231,11 @@ public:
 
     uint32_t GetRenderPassColorSubpassIndex() const;
 
+    ShadowMapRenderer &GetShadowMapRenderer()
+    {
+        return mShadowMapRenderer;
+    }
+
 private:
     void Initialize(const RendererSpecification &specification);
     void Terminate();
@@ -181,10 +252,10 @@ private:
     RenderPass mSceneRenderPass;
     FrameBuffer mSceneFrameBuffer;
 
-    ImageDeprecated mSceneColorAttachment;
-    ImageDeprecated mSceneResolveAttachment;
-    ImageDeprecated mSceneDepthAttachment;
-    ImageDeprecated mSceneResolveDepthAttachment;
+    Image mSceneColorAttachment;
+    Image mSceneResolveAttachment;
+    Image mSceneDepthAttachment;
+    Image mSceneResolveDepthAttachment;
 
     CommandBuffer mCommandBuffer;
     Semaphore mImageAcquiredSemaphore;
@@ -209,6 +280,8 @@ private:
     glm::uvec2 mViewportSize;
 
     Shader mDepthPrepassShader;
+
+    ShadowMapRenderer mShadowMapRenderer;
 
 private:
     void CreateSceneRenderPassMultisampled();

@@ -30,7 +30,7 @@ void TextRenderer::Initialize()
             {{0.5, -0.5, 0.0}, {1, 1}, {}},
             {{-0.5, -0.5, 0.0}, {0, 1}, {}},
             {{-0.5, 0.5, 0.0}, {0, 0}, {}},
-        };
+    };
 
     std::vector<TextVertex> textVertices =
         {
@@ -38,7 +38,7 @@ void TextRenderer::Initialize()
             {{0.5, -0.5, 0.0}, {1, 1}},
             {{-0.5, -0.5, 0.0}, {0, 1}},
             {{-0.5, 0.5, 0.0}, {0, 0}},
-        };
+    };
 
     std::vector<uint32_t> indices =
         {
@@ -48,30 +48,27 @@ void TextRenderer::Initialize()
             2,
             3,
             0,
-        };
+    };
 
-    Buffer mStagingVertexBuffer = CreateBuffer(sizeof(TextVertex) * textVertices.size(), BufferUsage::TransferSource, MemoryProperty::HostVisible | MemoryProperty::HostCoherent);
-    memcpy(mStagingVertexBuffer.map, textVertices.data(), sizeof(TextVertex) * textVertices.size());
+    Buffer mStagingVertexBuffer = Buffer(sizeof(TextVertex) * textVertices.size(), BufferUsage::TransferSource, MemoryProperty::HostVisible | MemoryProperty::HostCoherent);
+    memcpy(mStagingVertexBuffer.GetMap(), textVertices.data(), sizeof(TextVertex) * textVertices.size());
 
-    Buffer mStagingIndexBuffer = CreateBuffer(sizeof(uint32_t) * indices.size(), BufferUsage::TransferSource, MemoryProperty::HostVisible | MemoryProperty::HostCoherent);
-    memcpy(mStagingIndexBuffer.map, indices.data(), sizeof(uint32_t) * indices.size());
+    Buffer mStagingIndexBuffer = Buffer(sizeof(uint32_t) * indices.size(), BufferUsage::TransferSource, MemoryProperty::HostVisible | MemoryProperty::HostCoherent);
+    memcpy(mStagingIndexBuffer.GetMap(), indices.data(), sizeof(uint32_t) * indices.size());
 
-    mVertexBuffer = CreateBuffer(sizeof(TextVertex) * textVertices.size(), BufferUsage::VertexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
-    mIndexBuffer = CreateBuffer(sizeof(uint32_t) * indices.size(), BufferUsage::IndexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
+    mVertexBuffer = Buffer(sizeof(TextVertex) * textVertices.size(), BufferUsage::VertexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
+    mIndexBuffer = Buffer(sizeof(uint32_t) * indices.size(), BufferUsage::IndexBuffer | BufferUsage::TransferDestination, MemoryProperty::DeviceLocal);
 
     TransferBufferData(mStagingVertexBuffer, mVertexBuffer);
     TransferBufferData(mStagingIndexBuffer, mIndexBuffer);
 
-    DestroyBuffer(mStagingVertexBuffer);
-    DestroyBuffer(mStagingIndexBuffer);
-
     mUniformBuffer = UniformBuffer(sizeof(TextUniformData), &mUniformData);
-    mUniformDescriptor.AddDescriptor(DescriptorType::Uniform, ShaderStage::Vertex);
-    mUniformDescriptor.Create();
+    // mUniformDescriptor.AddDescriptor(DescriptorType::Uniform, ShaderStage::Vertex);
+    mUniformDescriptor = Descriptor({DescriptorLayout(DescriptorType::Uniform, ShaderStage::Vertex)});
     mUniformDescriptor.UpdateBuffer(mUniformBuffer.GetBuffer(), 0);
 
     mBezierDescriptor.AddDescriptor(DescriptorType::StorageBuffer, ShaderStage::Fragment);
-    mBezierDescriptor.Create();
+    mBezierDescriptor = Descriptor({DescriptorLayout(DescriptorType::StorageBuffer, ShaderStage::Fragment)});
 
     ShaderConfig config =
         {
@@ -83,7 +80,7 @@ void TextRenderer::Initialize()
             .colorBlendAttachments = {true},
             .layouts = {TextVertex::GetLayout(0, 0), TextInstanceData::GetLayout(1, 2)},
             .pushConstantSize = sizeof(TextPushConstant),
-        };
+    };
 
     mShader = Shader("Shaders/bezier.vert.spv", "Shaders/bezier.frag.spv", renderer.GetRenderPass(), renderer.GetRenderPassColorSubpassIndex(), config);
 }
@@ -245,7 +242,7 @@ void TextRenderer::Flush()
     renderCommand.descriptors[1] = &mBezierDescriptor;
     renderCommand.indexBuffer = &mIndexBuffer;
     renderCommand.vertexBuffer = &mVertexBuffer;
-    renderCommand.indexCount = mIndexBuffer.capacity / sizeof(uint32_t);
+    renderCommand.indexCount = mIndexBuffer.GetCapacity() / sizeof(uint32_t);
     renderCommand.instanceBuffer = &mInstanceBuffer;
     renderCommand.instanceCount = mInstanceData.size();
     renderCommand.pipeline = &mShader.GetGraphicsPipeline();

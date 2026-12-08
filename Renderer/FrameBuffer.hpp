@@ -1,6 +1,5 @@
 #pragma once
 #include "Renderer/ImageView.hpp"
-#include "Renderer/Utility.hpp"
 #include <vulkan/vulkan.h>
 
 class RenderPass;

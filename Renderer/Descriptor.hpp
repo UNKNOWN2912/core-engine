@@ -20,8 +20,6 @@ class Descriptor
 public:
     void AddDescriptor(DescriptorType type, ShaderStage shaderStage);
     void AddBindlessDescriptor(DescriptorType type, ShaderStage shaderStage, uint32_t count);
-    void Create();
-    void Destroy();
 
     void UpdateBuffer(const Buffer &buffer, uint32_t binding) const;
     void UpdateImage(const ImageDeprecated &image, ImageLayout layout, const Sampler &sampler, uint32_t binding) const;
@@ -40,6 +38,10 @@ public:
     Descriptor(Descriptor &&descriptor) noexcept;
     Descriptor &operator=(const Descriptor &descriptor) = delete;
     Descriptor &operator=(Descriptor &&descriptor) noexcept;
+    ~Descriptor()
+    {
+        Destroy();
+    }
 
 private:
     void CreateDescriptorSetLayout();
@@ -49,6 +51,9 @@ private:
     void DestroyDescriptorSetLayout();
     void DestroyDescriptorPool();
     void FreeDescriptorSet();
+
+    void Create();
+    void Destroy();
 
     std::unordered_map<VkDescriptorType, uint32_t> mDescriptorTypeCount;
     std::vector<VkDescriptorSetLayoutBinding> mDescriptorBinding;
